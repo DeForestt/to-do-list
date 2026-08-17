@@ -1,0 +1,87 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertEqual, assertTrue, assertFalse} from "ATest" under test;
+import TodoItem from "../TodoItem";
+import {list_from_json} from "../TodoItem" under todo;
+import {cachedTodos, replaceCachedTodos, addCachedTodo, loadTodoCache, removeCachedTodo, updateCachedTodo, todosResponse, emptyResponse} from "../TodoCache" under cache;
+import {addItemToTodos} from "../Data/Database" under db_repo;
+import vector from "Collections/Vector";
+import {parse} from "JSON/Parse" under parser;
+
+export fn register() -> void {
+  test.describe("TodoCache", fn () {
+    test.it("preserves surrounding items after deleting from the middle", fn () {
+      vector::<TodoItem> items = [];
+      TodoItem first = new TodoItem("first", "first", "1", false);
+      TodoItem second = new TodoItem("second", "second", "2", false);
+      TodoItem third = new TodoItem("third", "third", "3", false);
+      items.push_back(first);
+      items.push_back(second);
+      items.push_back(third);
+      cache.replaceCachedTodos(items);
+
+      let cached = cache.cachedTodos();
+      test.assertEqual(cached.count(), 3);
+      test.assertEqual(cached.get(0).expect("expected cached first todo").id, "1");
+      test.assertEqual(cached.get(1).expect("expected cached second todo").id, "2");
+      test.assertEqual(cached.get(2).expect("expected cached third todo").id, "3");
+
+      test.assertTrue(cache.removeCachedTodo("2"));
+
+      let remaining = cache.cachedTodos();
+      test.assertEqual(remaining.count(), 2);
+      test.assertEqual(remaining.get(0).expect("expected first cached todo").id, "1");
+      test.assertEqual(remaining.get(1).expect("expected third cached todo").id, "3");
+
+      test.assertTrue(cache.updateCachedTodo("1", true));
+      test.assertTrue(cache.updateCachedTodo("3", true));
+      test.assertEqual(remaining.get(0).expect("expected updated first todo").complete, true);
+      test.assertEqual(remaining.get(1).expect("expected updated third todo").complete, true);
+    });
+
+    test.it("handles additions, misses, and HTTP responses", fn () {
+      cache.replaceCachedTodos([]);
+      test.assertEqual(cache.cachedTodos().count(), 0);
+      test.assertFalse(cache.removeCachedTodo("missing"));
+      test.assertFalse(cache.updateCachedTodo("missing", true));
+
+      TodoItem item = new TodoItem("cached", "cached description", "cached-id", false);
+      cache.addCachedTodo(item);
+      test.assertEqual(cache.cachedTodos().count(), 1);
+
+      let response = cache.todosResponse();
+      test.assertEqual(response.getStatusCode(), "200");
+      test.assertEqual(response.getHeaders(), "Content-Type: application/json; charset=utf-8\r\n");
+      let response_items = todo.list_from_json(parser.parse(response.getBody())!)!;
+      test.assertEqual(response_items.count(), 1);
+      test.assertEqual(response_items.get(0).expect("expected response todo").id, "cached-id");
+
+      let empty = cache.emptyResponse();
+      test.assertEqual(empty.getStatusCode(), "204");
+      test.assertEqual(empty.getBody(), "");
+
+      cache.replaceCachedTodos([]);
+      test.assertEqual(cache.todosResponse().getBody(), "[]");
+    });
+
+    test.it("loads the cache from the database", fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+      TodoItem persisted = new TodoItem(
+        "loaded", "loaded from database", "cache-load-id", false);
+      test.assertTrue((run db_repo.addItemToTodos(persisted, path))!);
+
+      test.assertEqual(cache.loadTodoCache(
+        path), 0);
+
+      mutable bool found = false;
+      foreach item in cache.cachedTodos() {
+        if item.id == "cache-load-id" {
+          found = true;
+        };
+      };
+      test.assertTrue(found);
+    });
+  });
+  return;
+};

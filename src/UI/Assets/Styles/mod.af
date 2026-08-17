@@ -1,0 +1,8 @@
+.needs <std>
+import Content from "Web/Content";
+
+class Styles signs Content {
+  fn init() {
+    my.loadFile("/home/dthompson/repos/full-stack-todo-list/public/styles.css");
+  };
+};

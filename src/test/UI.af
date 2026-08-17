@@ -1,0 +1,22 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertTrue} from "ATest" under test;
+import Index from "../UI";
+import IndexJS from "../UI/Assets/IndexJS";
+import Styles from "../UI/Assets/Styles";
+import {len} from "strings" under st;
+
+export fn register() -> void {
+  test.describe("UI", fn () {
+    test.it("renders every static asset", fn () {
+      Index index = new Index();
+      IndexJS script = new IndexJS();
+      Styles styles = new Styles();
+      test.assertTrue(st.len(index.render()) > 0);
+      test.assertTrue(st.len(script.render()) > 0);
+      test.assertTrue(st.len(styles.render()) > 0);
+    });
+  });
+  return;
+};

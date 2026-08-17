@@ -1,0 +1,125 @@
+.needs <std>
+
+import Database from "../aflat_db";
+import Table from "../aflat_db/Table";
+import ColumnSchema from "../aflat_db/Schemas";
+import {Int, Text, Bool} from "../aflat_db/DBValue" under db_value;
+import {Int, Text, Bool} from "../aflat_db/Schemas/Types" under db_type;
+import Row from "../aflat_db/Row";
+import {createDatabase, openDatabase} from "../aflat_db" under d_b;
+import view from "Memory";
+import {loan} from "Memory" under box;
+import TodoItem from "../TodoItem";
+import vector from "Collections/Vector";
+
+mutable Database b = NULL;
+
+export async fn get_db(const adr path) -> view::<Database>! {
+  if b != NULL {
+    let view = box.loan(b);
+    return view;
+  };
+  
+  match (await d_b.openDatabase(path)) {
+    Ok(v) => {
+      b = v;
+      let view = box.loan(b);
+      return view;
+    },
+    Err() => {
+      b = (await d_b.createDatabase(path))!;
+      let view = box.loan(b);
+      return view;
+    }
+  };
+};
+
+private async fn getTodoTable(?adr path) -> Table! {
+  let db = (await get_db(path.or("/home/dthompson/.todo.db")))!.view();
+  let table = match (await db.table(`items`)) {
+    Ok(t) => t,
+    Err => {
+       let schema = new TableSchema(`items`, [
+        new ColumnSchema(`id`, db_type.Text(), false),
+        new ColumnSchema(`name`, db_type.Text(), false),
+        new ColumnSchema(`description`, db_type.Text(), false),
+        new ColumnSchema(`complete`, db_type.Bool(), false)
+       ]);
+      (await db.createTable($schema))!
+    }
+  };
+  return table;
+};
+
+
+export async fn getItemsFromDB(?adr path) -> vector::<TodoItem>! {
+  let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
+
+  vector::<TodoItem> todos = [];
+  
+  foreach record in table.scan() {
+    let row = record.row;
+    let id = row.get(0)!.asText()!;
+    let name = row.get(1)!.asText()!;
+    let description = row.get(2)!.asText()!;
+    let complete = row.get(3)!.asBool()!;
+
+    todos.push_back(new TodoItem($name, $description, $id, complete));
+  };
+  return todos;
+};
+
+export async fn addItemToTodos(TodoItem item, ?adr path) -> bool! {
+  let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
+  uni_string id = item.id.get();
+  uni_string name = item.name.get();
+  uni_string description = item.description.get();
+  let row = new Row([
+    db_value.Text($id),
+    db_value.Text($name),
+    db_value.Text($description),
+    db_value.Bool(item.complete),
+  ]);
+
+  let __record_id = (await table.insert(row))!;
+
+  return true;
+};
+
+export async fn updateTodoItem(uni_string item_id, bool complete, ?adr path) -> bool! {
+  let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
+  foreach record in table.scan() {
+    let id = record.row.get(0)!.asText()!;
+
+    if !(id == item_id) continue;
+    
+    let record_id = record.id;
+    let name = record.row.get(1)!.asText()!;
+    let description = record.row.get(2)!.asText()!;
+
+    
+    let row = new Row([
+      db_value.Text($id),
+      db_value.Text($name),
+      db_value.Text($description),
+      db_value.Bool(complete),
+    ]);
+
+    return await table.update(record_id, row);
+  };
+
+  return false;
+};
+
+export async fn deleteTodoItem(uni_string item_id, ?adr path) -> bool! {
+  let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
+  foreach record in table.scan() {
+    let id = record.row.get(0)!.asText()!;
+
+    if !(id == item_id) continue;
+
+    return await table.remove(record.id);
+  };
+
+  return false;
+};

@@ -1,0 +1,88 @@
+.needs <std>
+.needs <test>
+
+import {beforeAll, describe, it, assertEqual, assertTrue, assertFalse} from "ATest" under test;
+import {getItemsFromDB, addItemToTodos, updateTodoItem, deleteTodoItem} from "../Data/Database" under db_repo;
+import {createDatabase} from "../aflat_db" under aflat_db;
+import TodoItem from "../TodoItem";
+
+export fn register() -> void {
+  test.describe("Database Data", fn () {
+    test.beforeAll(fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+      let database = (run aflat_db.createDatabase(path))!;
+      database.close();
+    });
+
+    test.it("creates an empty todo table", fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+      let empty = (run db_repo.getItemsFromDB(path))!;
+      test.assertEqual(empty.count(), 0);
+    });
+
+    test.it("adds and gets typed todo items from the database", fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+      TodoItem first_item = new TodoItem(
+        "first", "first description", "todo-1", false);
+      TodoItem second_item = new TodoItem(
+        "second", "second description", "todo-2", true);
+
+      test.assertTrue((run db_repo.addItemToTodos(first_item, path))!);
+      test.assertTrue((run db_repo.addItemToTodos(second_item, path))!);
+
+      let items = (run db_repo.getItemsFromDB(path))!;
+      test.assertEqual(items.count(), 2);
+
+      let first = items.get(0).expect("expected first database todo");
+      test.assertEqual(first.id, "todo-1");
+      test.assertEqual(first.name, "first");
+      test.assertEqual(first.description, "first description");
+      test.assertEqual(first.complete, false);
+
+      let second = items.get(1).expect("expected second database todo");
+      test.assertEqual(second.id, "todo-2");
+      test.assertEqual(second.name, "second");
+      test.assertEqual(second.description, "second description");
+      test.assertEqual(second.complete, true);
+    });
+
+    test.it("updates a todo item's completion in the database", fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+
+      test.assertTrue((run db_repo.updateTodoItem(
+        "todo-1", true, path))!);
+
+      let items = (run db_repo.getItemsFromDB(path))!;
+      test.assertEqual(items.count(), 2);
+
+      let updated = items.get(0).expect("expected updated database todo");
+      test.assertEqual(updated.id, "todo-1");
+      test.assertEqual(updated.name, "first");
+      test.assertEqual(updated.description, "first description");
+      test.assertEqual(updated.complete, true);
+
+      let untouched = items.get(1).expect("expected untouched database todo");
+      test.assertEqual(untouched.id, "todo-2");
+      test.assertEqual(untouched.name, "second");
+      test.assertEqual(untouched.description, "second description");
+      test.assertEqual(untouched.complete, true);
+    });
+
+    test.it("deletes a todo item from the database", fn () {
+      const adr path = "/tmp/full-stack-todo-list-get-items.db";
+
+      test.assertTrue((run db_repo.deleteTodoItem("todo-2", path))!);
+      test.assertFalse((run db_repo.deleteTodoItem("missing", path))!);
+
+      let items = (run db_repo.getItemsFromDB(path))!;
+      test.assertEqual(items.count(), 1);
+
+      let remaining = items.get(0).expect("expected remaining database todo");
+      test.assertEqual(remaining.id, "todo-1");
+      test.assertEqual(remaining.name, "first");
+      test.assertEqual(remaining.description, "first description");
+      test.assertEqual(remaining.complete, true);
+    });
+  });
+  return;
+};

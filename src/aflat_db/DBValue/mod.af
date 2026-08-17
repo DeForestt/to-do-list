@@ -1,0 +1,79 @@
+.needs <std>
+import uni_string from "uni_string";
+import Error from "Utils/Error";
+import {resultWrapper} from "Utils/result" under res;
+
+union DBValue {
+    Null,
+    Int(int),
+    Long(long),
+    Float(float),
+    Bool(bool),
+    Text(uni_string)
+
+    fn isNull() -> bool {
+      match my {
+        Null => return true,
+        _ => false,
+      };
+    };
+
+    fn asInt() -> int! {
+      match my {
+        Int(v) => return v,
+        _ => return new Error("DBValue is not an int"),
+      };
+    };
+
+    fn asLong() -> long! {
+      match my {
+        Long(v) => return v,
+        _ => return new Error("DBValue is not a long"),
+      };
+    };
+
+    fn asFloat() -> float! {
+      match my {
+        Float(v) => return v,
+        _ => return new Error("DBValue is not a float"),
+      };
+    };
+
+    fn asBool() -> bool! {
+      match my {
+        Bool(v) => return v,
+        _ => return new Error("DBValue is not a bool"),
+      };
+    };
+
+    fn asText() -> uni_string! {
+      match my {
+        Text(v) => return v,
+        _ => return new Error("DBValue is not text"),
+      };
+    };
+};
+
+export fn Null() -> DBValue {
+  return new DBValue->Null();
+};
+
+export fn Int(int value) -> DBValue {
+  return new DBValue->Int(value);
+};
+
+export fn Long(long value) -> DBValue {
+  return new DBValue->Long(value);
+};
+
+export fn Float(float value) -> DBValue {
+  return new DBValue->Float(value);
+};
+
+export fn Bool(bool value) -> DBValue {
+  return new DBValue->Bool(value);
+};
+
+export fn Text(uni_string value) -> DBValue {
+  return new DBValue->Text(value);
+};

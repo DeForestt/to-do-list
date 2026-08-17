@@ -1,0 +1,17 @@
+.needs <std>
+.needs <test>
+
+import {summary} from "ATest" under test;
+import {register} from "./TodoItem" under todo_item_tests;
+import {register} from "./Database" under database_tests;
+import {register} from "./TodoCache" under todo_cache_tests;
+import {register} from "./UI" under ui_tests;
+
+fn main() -> int {
+  todo_item_tests.register();
+  database_tests.register();
+  todo_cache_tests.register();
+  ui_tests.register();
+  test.summary();
+  return 0;
+};

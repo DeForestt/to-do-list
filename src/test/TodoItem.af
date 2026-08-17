@@ -1,0 +1,49 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertEqual, assertTrue} from "ATest" under test;
+import TodoItem from "../TodoItem";
+import {from_json, list_from_json} from "../TodoItem" under todo;
+import uni_string from "uni_string";
+import {parse} from "JSON/Parse" under parser;
+
+export fn register() -> void {
+  test.describe("TodoItem", fn () {
+    test.it("constructs a TodoItem", fn () {
+      TodoItem t = new TodoItem("name", "description", "1234", false);
+      test.assertEqual(t.id, "1234");
+      test.assertEqual(t.name, "name");
+      test.assertEqual(t.description, "description");
+      test.assertEqual(t.complete, false);
+      uni_string rendered = t.toString();
+      test.assertEqual(rendered, "[TodoItem] name: name, description: description, complete: false, id: 1234");
+    });
+
+    test.it("serializes a TodoItem", fn () {
+      TodoItem t = new TodoItem("name", "description", "1234", false);
+      let serialized = todo.from_json(t.serialize())!;
+      test.assertEqual(serialized.id, "1234");
+      test.assertEqual(serialized.name, "name");
+      test.assertEqual(serialized.description, "description");
+      test.assertEqual(serialized.complete, false);
+    });
+
+    test.it("rejects malformed TodoItems", fn () {
+      test.assertTrue(todo.from_json(parser.parse("{}")!).isErr());
+      test.assertTrue(todo.from_json(parser.parse("{\"name\":\"name\"}")!).isErr());
+      test.assertTrue(todo.from_json(parser.parse("{\"name\":\"name\",\"id\":\"1234\"}")!).isErr());
+      test.assertTrue(todo.from_json(parser.parse("{\"name\":\"name\",\"id\":\"1234\",\"description\":\"description\"}")!).isErr());
+      test.assertTrue(todo.from_json(parser.parse("{\"name\":1,\"id\":\"1234\",\"description\":\"description\",\"complete\":false}")!).isErr());
+      test.assertTrue(todo.from_json(parser.parse("{\"name\":\"name\",\"id\":\"1234\",\"description\":\"description\",\"complete\":\"no\"}")!).isErr());
+    });
+
+    test.it("deserializes TodoItem lists and rejects non-lists", fn () {
+      test.assertEqual(todo.list_from_json(parser.parse("[]")!)!.count(), 0);
+      let items = todo.list_from_json(parser.parse("[{\"name\":\"name\",\"id\":\"1234\",\"description\":\"description\",\"complete\":false}]")!)!;
+      test.assertEqual(items.count(), 1);
+      test.assertEqual(items.get(0).expect("expected parsed todo").id, "1234");
+      test.assertTrue(todo.list_from_json(parser.parse("{}")!).isErr());
+    });
+  });
+  return;
+};
