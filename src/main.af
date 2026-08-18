@@ -12,14 +12,35 @@ import {info, warning} from "./flat_log" under log;
 import result from "Utils/result";
 import {accept, reject, resultWrapper} from "Utils/result" under res;
 import unordered_map from "Collections/unordered_map";
+import vector from "Collections/Vector";
 import {parse} from "JSON/Parse" under parser;
+import JSON from "JSON";
+import {List} from "JSON" under json;
+import Box from "Memory";
+import {wrap} from "Memory" under box;
+import TodoItem from "./TodoItem";
 import {from_json} from "./TodoItem" under todo;
 import Index from "./UI";
 import IndexJS from "./UI/Assets/IndexJS";
 import Styles from "./UI/Assets/Styles";
-import {addItemToTodos, updateTodoItem, deleteTodoItem} from "./Data/Database" under db_repo;
-import {addCachedTodo, loadTodoCache, removeCachedTodo, updateCachedTodo, todosResponse, emptyResponse} from "./TodoCache" under cache;
+import {getItemsFromDB, addItemToTodos, updateTodoItem, deleteTodoItem} from "./Data/Database" under db_repo;
 import {system} from "System" under sys;
+
+fn todosResponse(vector::<TodoItem> todos) -> HTTPResponse {
+  vector::<Box::<JSON>> serialized_todos = [];
+  foreach todo_item in todos {
+    serialized_todos.push_back(box.wrap(todo_item.serialize()));
+  };
+
+  let body = json.List(serialized_todos).stringify();
+  let resp = new HTTPResponse(body.cstr(), "200", "OK");
+  resp.addHeader("Content-Type", "application/json; charset=utf-8");
+  return resp;
+};
+
+fn emptyResponse() -> HTTPResponse {
+  return new HTTPResponse("", "204", "No Content");
+};
 
 class TodoServer signs Server {
   mutable int nextId = 1;
@@ -72,24 +93,23 @@ class TodoServer signs Server {
   };
 
   fn getTodos() -> HTTPResponse!: GET("/api/todos") {
-    return res.accept(cache.todosResponse());
+    let todos = (run db_repo.getItemsFromDB())!;
+    return res.accept(todosResponse(todos));
   };
 
   fn postTodo(HTTPMessage msg) -> HTTPResponse!: POST("/api/todos") {
     let body = msg.body;
     let new_item =  todo.from_json(parser.parse(body)!)!;
     let __added = (run db_repo.addItemToTodos(new_item))!;
-    cache.addCachedTodo(new_item);
 
-    return res.accept(cache.emptyResponse());
+    return res.accept(emptyResponse());
   };
 
   fn deleteTodo(HTTPMessage __msg, ? string id) -> HTTPResponse!: DELETE("/api/todos/:*") {
-    let raw_id = id.or(``);
+    const string raw_id = id.or(``).copy();
     uni_string item_id = new uni_string(raw_id.cstr());
     if (run db_repo.deleteTodoItem(item_id))! {
-      cache.removeCachedTodo(raw_id.cstr());
-      return res.accept(cache.emptyResponse());
+      return res.accept(emptyResponse());
     };
 
     let resp = new HTTPResponse("Todo not found", "404", "Not Found");
@@ -98,14 +118,13 @@ class TodoServer signs Server {
   };
 
   fn updateTodo(HTTPMessage msg, ? string id) -> HTTPResponse!: PUT("/api/todos/:*") {
-    let raw_id = id.or(``);
+    const string raw_id = id.or(``).copy();
     let update = parser.parse(msg.body)!;
     let complete = update.get("complete").toResult("malformed todo update... missing complete")!.asBoolean()!;
 
     uni_string item_id = new uni_string(raw_id.cstr());
     if (run db_repo.updateTodoItem(item_id, complete))! {
-      cache.updateCachedTodo(raw_id.cstr(), complete);
-      return res.accept(cache.emptyResponse());
+      return res.accept(emptyResponse());
     };
 
     let resp = new HTTPResponse("Todo not found", "404", "Not Found");
@@ -122,7 +141,6 @@ class TodoServer signs Server {
 
 fn main() {
   log.info("Starting server");
-  cache.loadTodoCache();
   let server = new TodoServer();
   sys.system("(/bin/sleep 1; /mnt/c/Windows/explorer.exe http://localhost:8080) >/dev/null 2>&1 &");
   server.listen();

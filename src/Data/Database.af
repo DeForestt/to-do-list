@@ -22,7 +22,7 @@ export async fn get_db(const adr path) -> view::<Database>! {
   
   match (await d_b.openDatabase(path)) {
     Ok(v) => {
-      b = v;
+      b = $v;
       let view = box.loan(b);
       return view;
     },
@@ -71,13 +71,13 @@ export async fn getItemsFromDB(?adr path) -> vector::<TodoItem>! {
 
 export async fn addItemToTodos(TodoItem item, ?adr path) -> bool! {
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
-  uni_string id = item.id.get();
-  uni_string name = item.name.get();
-  uni_string description = item.description.get();
+  let id = item.id.get();
+  let name = item.name.get();
+  let description = item.description.get();
   let row = new Row([
-    db_value.Text($id),
-    db_value.Text($name),
-    db_value.Text($description),
+    db_value.Text(id.clone()),
+    db_value.Text(name.clone()),
+    db_value.Text(description.clone()),
     db_value.Bool(item.complete),
   ]);
 
@@ -90,14 +90,11 @@ export async fn updateTodoItem(uni_string item_id, bool complete, ?adr path) -> 
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
   foreach record in table.scan() {
     let id = record.row.get(0)!.asText()!;
-
     if !(id == item_id) continue;
     
-    let record_id = record.id;
     let name = record.row.get(1)!.asText()!;
     let description = record.row.get(2)!.asText()!;
 
-    
     let row = new Row([
       db_value.Text($id),
       db_value.Text($name),
@@ -105,7 +102,7 @@ export async fn updateTodoItem(uni_string item_id, bool complete, ?adr path) -> 
       db_value.Bool(complete),
     ]);
 
-    return await table.update(record_id, row);
+    return await table.updateAt(record.pageId, record.slotId, row);
   };
 
   return false;
@@ -115,10 +112,9 @@ export async fn deleteTodoItem(uni_string item_id, ?adr path) -> bool! {
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
   foreach record in table.scan() {
     let id = record.row.get(0)!.asText()!;
-
     if !(id == item_id) continue;
 
-    return await table.remove(record.id);
+    return await table.removeAt(record.pageId, record.slotId);
   };
 
   return false;

@@ -28,6 +28,11 @@ unique class RowScan {
 
         let heap_record = next.expect("expected heap record");
 
+        // Preserve the locator before decoding the record so the returned row
+        // does not depend on the temporary HeapRecord's lifetime.
+        const long page_id = heap_record.pageId;
+        const int slot_id = heap_record.slotId;
+
         let schema = my.schema.view();
 
         let row = row_codec.decode(
@@ -40,7 +45,9 @@ unique class RowScan {
         };
 
         let row = row.expect("expected row");
-        let tr = new TableRecord(heap_record.id, $row);
+        
+        // Keep the locator as values rather than nesting a borrowed RecordId.
+        let tr = new TableRecord(page_id, slot_id, $row);
 
         return tr;
     };

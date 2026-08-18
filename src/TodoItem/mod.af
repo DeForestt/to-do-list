@@ -22,7 +22,7 @@ class TodoItem signs JsonSerializable {
   @json_field
   mutable bool complete = $complete;
 
-  fn init(uni_string name, uni_string description, uni_string id, const bool complete) {
+  fn init(uni_string &&name, uni_string &&description, uni_string &&id, const bool complete) {
     return my;
   };
 
@@ -37,7 +37,7 @@ export fn from_json(JSON value) -> TodoItem! {
   let description = value.get("description").toResult("malformed todo item... missing description")!.asString()!;
   let complete = value.get("complete").toResult("malformed todo item... missing complete")!.asBoolean()!;
   
-  return new TodoItem(name, description, id, complete);
+  return new TodoItem($name, $description, $id, complete);
 };
 
 export fn list_from_json(JSON list_value) -> vector::<TodoItem>! {
