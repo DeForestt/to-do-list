@@ -7,35 +7,34 @@ import {Int, Text, Bool} from "../aflat_db/DBValue" under db_value;
 import {Int, Text, Bool} from "../aflat_db/Schemas/Types" under db_type;
 import Row from "../aflat_db/Row";
 import {createDatabase, openDatabase} from "../aflat_db" under d_b;
-import view from "Memory";
-import {loan} from "Memory" under box;
 import TodoItem from "../TodoItem";
 import vector from "Collections/Vector";
 
-mutable Database b = NULL;
+class DatabaseState {
+  private mutable Database value = NULL;
 
-export async fn get_db(const adr path) -> view::<Database>! {
-  if b != NULL {
-    let view = box.loan(b);
-    return view;
+  fn hasValue() -> bool {
+    return my.value != NULL;
   };
-  
-  match (await d_b.openDatabase(path)) {
-    Ok(v) => {
-      b = $v;
-      let view = box.loan(b);
-      return view;
-    },
-    Err() => {
-      b = (await d_b.createDatabase(path))!;
-      let view = box.loan(b);
-      return view;
-    }
+
+  fn set(Database &&value) -> void {
+    my.value = $value;
+    return;
+  };
+
+  fn get() -> loan Database {
+    return my.value;
+  };
+
+  fn init() {
+    return my;
   };
 };
 
-private async fn getTodoTable(?adr path) -> Table! {
-  let db = (await get_db(path.or("/home/dthompson/.todo.db")))!.view();
+mutable DatabaseState db_state = NULL;
+
+private async fn todoTable(const DatabaseState state) -> Table! {
+  const Database db = state.get();
   let table = match (await db.table(`items`)) {
     Ok(t) => t,
     Err => {
@@ -48,6 +47,26 @@ private async fn getTodoTable(?adr path) -> Table! {
       (await db.createTable($schema))!
     }
   };
+  return table;
+};
+
+private async fn getTodoTable(?adr path) -> Table! {
+  if db_state != NULL {
+    return await todoTable(db_state);
+  };
+
+  const adr database_path = path.or("/home/dthompson/.todo.db");
+  let state = new DatabaseState();
+  match (await d_b.openDatabase(database_path)) {
+    Ok(&&v) => state.set($v),
+    Err() => {
+      let created = (await d_b.createDatabase(database_path))!;
+      state.set($created);
+    }
+  };
+
+  let table = (await todoTable(state))!;
+  db_state = $state;
   return table;
 };
 
@@ -71,13 +90,10 @@ export async fn getItemsFromDB(?adr path) -> vector::<TodoItem>! {
 
 export async fn addItemToTodos(TodoItem item, ?adr path) -> bool! {
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
-  let id = item.id.get();
-  let name = item.name.get();
-  let description = item.description.get();
   let row = new Row([
-    db_value.Text(id.clone()),
-    db_value.Text(name.clone()),
-    db_value.Text(description.clone()),
+    db_value.Text(item.id.clone()),
+    db_value.Text(item.name.clone()),
+    db_value.Text(item.description.clone()),
     db_value.Bool(item.complete),
   ]);
 

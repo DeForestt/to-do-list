@@ -5,4 +5,8 @@ class Styles signs Content {
   fn init() {
     my.loadFile("/home/dthompson/repos/full-stack-todo-list/public/styles.css");
   };
+
+  string body() {
+    return my.content.copy();
+  };
 };

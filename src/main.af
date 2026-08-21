@@ -20,7 +20,7 @@ import Box from "Memory";
 import {wrap} from "Memory" under box;
 import TodoItem from "./TodoItem";
 import {from_json} from "./TodoItem" under todo;
-import Index from "./UI";
+import TodoPage from "./UI";
 import IndexJS from "./UI/Assets/IndexJS";
 import Styles from "./UI/Assets/Styles";
 import {getItemsFromDB, addItemToTodos, updateTodoItem, deleteTodoItem} from "./Data/Database" under db_repo;
@@ -42,6 +42,26 @@ fn emptyResponse() -> HTTPResponse {
   return new HTTPResponse("", "204", "No Content");
 };
 
+fn routeId(? string id) -> string {
+  match id {
+    Some(value) => return value.copy(),
+    None => return new string("")
+  };
+};
+
+fn logResponse(const HTTPResponse response) -> void {
+  const string status = response.getStatusCode();
+  log.info(`\t{status}`);
+  return;
+};
+
+fn setContentLength(const HTTPResponse response) -> void {
+  const string body = response.getBody();
+  uni_string length = `{body.len()}`;
+  response.addHeader("Content-Length", length.as_buf().release());
+  return;
+};
+
 class TodoServer signs Server {
   mutable int nextId = 1;
 
@@ -52,7 +72,7 @@ class TodoServer signs Server {
         return req;
       },
       "after": fn (Server __s, HTTPMessage __req, HTTPResponse &&r) {
-        log.info(`\t{r.getStatusCode()}`);
+        logResponse(r);
         return r;
       }
     };
@@ -62,9 +82,7 @@ class TodoServer signs Server {
   fn addContentLength() : Middleware {
     unordered_map::<adr, adr> val = {
       "after": fn (Server __s, HTTPMessage __req, HTTPResponse &&r) {
-        const string body = r.getBody();
-        uni_string length = `{body.len()}`;
-        r.addHeader("Content-Length", length.as_buf().release());
+        setContentLength(r);
         return r;
       }
     };
@@ -72,22 +90,25 @@ class TodoServer signs Server {
   };
 
   fn index() : GET("/") {
-    Index home = new Index();
-    let resp = new HTTPResponse(home.render(), "200", "OK");
+    TodoPage home = new TodoPage();
+    const string body = home.body();
+    let resp = new HTTPResponse(body.cstr(), "200", "OK");
     resp.addHeader("Content-Type", "text/html; charset=utf-8");
     return res.accept::<HTTPResponse>(resp);
   };
 
   fn assetScript() : GET("/index.js") {
     IndexJS script = new IndexJS();
-    let resp = new HTTPResponse(script.render(), "200", "OK");
+    const string body = script.body();
+    let resp = new HTTPResponse(body.cstr(), "200", "OK");
     resp.addHeader("Content-Type", "application/javascript; charset=utf-8");
     return res.accept::<HTTPResponse>(resp);
   };
 
   fn assetStyles() : GET("/styles.css") {
     Styles styles = new Styles();
-    let resp = new HTTPResponse(styles.render(), "200", "OK");
+    const string body = styles.body();
+    let resp = new HTTPResponse(body.cstr(), "200", "OK");
     resp.addHeader("Content-Type", "text/css; charset=utf-8");
     return res.accept::<HTTPResponse>(resp);
   };
@@ -106,7 +127,7 @@ class TodoServer signs Server {
   };
 
   fn deleteTodo(HTTPMessage __msg, ? string id) -> HTTPResponse!: DELETE("/api/todos/:*") {
-    const string raw_id = id.or(``).copy();
+    const string raw_id = routeId(id);
     uni_string item_id = new uni_string(raw_id.cstr());
     if (run db_repo.deleteTodoItem(item_id))! {
       return res.accept(emptyResponse());
@@ -118,7 +139,7 @@ class TodoServer signs Server {
   };
 
   fn updateTodo(HTTPMessage msg, ? string id) -> HTTPResponse!: PUT("/api/todos/:*") {
-    const string raw_id = id.or(``).copy();
+    const string raw_id = routeId(id);
     let update = parser.parse(msg.body)!;
     let complete = update.get("complete").toResult("malformed todo update... missing complete")!.asBoolean()!;
 

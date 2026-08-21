@@ -5,4 +5,8 @@ class IndexJS signs Content {
   fn init() {
     my.loadFile("/home/dthompson/repos/full-stack-todo-list/public/index.js");
   };
+
+  string body() {
+    return my.content.copy();
+  };
 };

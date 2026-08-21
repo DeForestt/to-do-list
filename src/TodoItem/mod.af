@@ -1,25 +1,21 @@
 .needs <std>
 
 import JSON from "JSON";
-import {Null, String, Number, Boolean} from "JSON" under json;
-import JsonSerializable from "JSON/Property";
-import json_field, TypedJsonProperty from "JSON/Property/Fields";
+import {Null, String, Number, Boolean, Object} from "JSON" under json;
 import uni_string from "uni_string";
 import result from "Utils/result";
 import vector from "Collections/Vector";
+import unordered_map from "Collections/unordered_map";
+import Box from "Memory";
 import {accept, reject, resultWrapper} from "Utils/result" under res;
 
-class TodoItem signs JsonSerializable {
-  @json_field
+class TodoItem {
   uni_string id = $id;
 
-  @json_field
   uni_string name = $name;
   
-  @json_field
   uni_string description = $description;
 
-  @json_field
   mutable bool complete = $complete;
 
   fn init(uni_string &&name, uni_string &&description, uni_string &&id, const bool complete) {
@@ -28,7 +24,16 @@ class TodoItem signs JsonSerializable {
 
   fn toString() -> uni_string {
     return `[TodoItem] name: {my.name}, description: {my.description}, complete: {my.complete}, id: {my.id}`
-  }
+  };
+
+  fn serialize() -> JSON {
+    let fields = new unordered_map::<adr,Box::<JSON>>();
+    fields.set("id", new Box::<JSON>(json.String(my.id.get_buf())));
+    fields.set("name", new Box::<JSON>(json.String(my.name.get_buf())));
+    fields.set("description", new Box::<JSON>(json.String(my.description.get_buf())));
+    fields.set("complete", new Box::<JSON>(json.Boolean(my.complete)));
+    return json.Object(fields);
+  };
 };
 
 export fn from_json(JSON value) -> TodoItem! {
