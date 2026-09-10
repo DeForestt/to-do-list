@@ -18,7 +18,7 @@ private fn encodedSize(immutable TableSchema schema, immutable Row row) -> int! 
   for int i = 0; i < schema.columnCount(); i++ {
     size = size + 1; // add size of null flag
     let value = row.get(i)!;
-    let column = schema.column(i)!.view();
+    let column = schema.column(i)!;
     
     match value {
       Null => {
@@ -171,7 +171,7 @@ export fn decode(immutable TableSchema schema, immutable Record record) -> Row! 
       cursor = cursor + 1;
       remaining = remaining - 1;
 
-      let column = schema.column(i)!.view();
+      let column = schema.column(i)!;
       if is_null {
         if !column.nullable {
           return new Error("Null value in non-nullable column");

@@ -9,6 +9,7 @@ import Row from "../aflat_db/Row";
 import {createDatabase, openDatabase} from "../aflat_db" under d_b;
 import TodoItem from "../TodoItem";
 import vector from "Collections/Vector";
+import {info, debug} from "../flat_log" under log;
 
 class DatabaseState {
   private mutable Database value = NULL;
@@ -35,7 +36,8 @@ mutable DatabaseState db_state = NULL;
 
 private async fn todoTable(const DatabaseState state) -> Table! {
   const Database db = state.get();
-  let table = match (await db.table(`items`)) {
+  let table_name = `items`;
+  let table = match (await db.table($table_name)) {
     Ok(t) => t,
     Err => {
        let schema = new TableSchema(`items`, [
@@ -47,11 +49,14 @@ private async fn todoTable(const DatabaseState state) -> Table! {
       (await db.createTable($schema))!
     }
   };
+  log.debug("State Table created");
   return table;
 };
 
 private async fn getTodoTable(?adr path) -> Table! {
+  log.debug(`Getting TodoItem Table`);
   if db_state != NULL {
+    log.debug("Using db_state");
     return await todoTable(db_state);
   };
 
@@ -60,6 +65,7 @@ private async fn getTodoTable(?adr path) -> Table! {
   match (await d_b.openDatabase(database_path)) {
     Ok(&&v) => state.set($v),
     Err() => {
+      log.debug("Creating new TodoItem Table in DB");
       let created = (await d_b.createDatabase(database_path))!;
       state.set($created);
     }
@@ -102,10 +108,11 @@ export async fn addItemToTodos(TodoItem item, ?adr path) -> bool! {
   return true;
 };
 
-export async fn updateTodoItem(uni_string item_id, bool complete, ?adr path) -> bool! {
+export async fn updateTodoItem(uni_string &&item_id, bool complete, ?adr path) -> bool! {
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
   foreach record in table.scan() {
     let id = record.row.get(0)!.asText()!;
+    log.debug(`Updating TodoItem: {id}, checking against {item_id}`);
     if !(id == item_id) continue;
     
     let name = record.row.get(1)!.asText()!;
@@ -124,7 +131,7 @@ export async fn updateTodoItem(uni_string item_id, bool complete, ?adr path) -> 
   return false;
 };
 
-export async fn deleteTodoItem(uni_string item_id, ?adr path) -> bool! {
+export async fn deleteTodoItem(uni_string &&item_id, ?adr path) -> bool! {
   let table = (await getTodoTable(path.or("/home/dthompson/.todo.db")))!;
   foreach record in table.scan() {
     let id = record.row.get(0)!.asText()!;

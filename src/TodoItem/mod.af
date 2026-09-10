@@ -8,6 +8,7 @@ import vector from "Collections/Vector";
 import unordered_map from "Collections/unordered_map";
 import Box from "Memory";
 import {accept, reject, resultWrapper} from "Utils/result" under res;
+import Error from "Utils/Error";
 
 class TodoItem {
   uni_string id = $id;
@@ -32,15 +33,30 @@ class TodoItem {
     fields.set("name", new Box::<JSON>(json.String(my.name.get_buf())));
     fields.set("description", new Box::<JSON>(json.String(my.description.get_buf())));
     fields.set("complete", new Box::<JSON>(json.Boolean(my.complete)));
-    return json.Object(fields);
+    return json.Object($fields);
   };
 };
 
 export fn from_json(JSON value) -> TodoItem! {
-  let name = value.get("name").toResult("malformed todo item... missing name")!.asString()!;
-  let id = value.get("id").toResult("malformed todo item... missing id")!.asString()!;
-  let description = value.get("description").toResult("malformed todo item... missing description")!.asString()!;
-  let complete = value.get("complete").toResult("malformed todo item... missing complete")!.asBoolean()!;
+  let name_value = value.get("name");
+  if name_value.isNone()
+    return new Error("malformed todo item... missing name");
+  let name = name_value.unwrap().asString()!;
+
+  let id_value = value.get("id");
+  if id_value.isNone()
+    return new Error("malformed todo item... missing id");
+  let id = id_value.unwrap().asString()!;
+
+  let description_value = value.get("description");
+  if description_value.isNone()
+    return new Error("malformed todo item... missing description");
+  let description = description_value.unwrap().asString()!;
+
+  let complete_value = value.get("complete");
+  if complete_value.isNone()
+    return new Error("malformed todo item... missing complete");
+  let complete = complete_value.unwrap().asBoolean()!;
   
   return new TodoItem($name, $description, $id, complete);
 };
