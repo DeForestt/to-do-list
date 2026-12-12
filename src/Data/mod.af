@@ -1,0 +1,53 @@
+
+.needs <std>
+.needs <Async>
+
+import Database from "../aflat_db";
+import {createDatabase, openDatabase} from "../aflat_db" under adb;
+import {getEnvVar} from "../dotenv" under env;
+import {createDirectory} from "files" under fs;
+import string from "String";
+import uni_string from "uni_string";
+
+private fn parent_directory(immutable uni_string path) -> uni_string {
+    mutable i32 last_slash = -1;
+    for i32 i = 0; i < path.len(); i++ {
+        if path.at(i) == '/' last_slash = i;
+    };
+    if last_slash < 0 return new uni_string("");
+    if last_slash == 0 return new uni_string("/");
+    return path.subString(0, last_slash);
+};
+
+mutable Database _db = NULL;
+
+export fn close_db() -> void {
+    if _db != NULL {
+        const Database db = _db;
+        db.close();
+        _db = NULL;
+    };
+    return;
+};
+
+export async fn get_db() -> loan Database {
+    if _db != NULL
+    return _db;
+
+    const let db_path = env.getEnvVar("AFLAT_DB_PATH").or("~/.aflat/todo");
+    const let path = new uni_string(db_path.cstr());
+    const let directory = parent_directory(path);
+
+    if directory.len() > 0 {
+        const let __directory = fs.createDirectory(directory.cstr()).expect("Failed to create database directory");
+    };
+
+    match (await adb.openDatabase(db_path.cstr())) {
+        Ok(&&db) => _db = $db,
+        Err(_) => {
+            const let database = (await adb.createDatabase(db_path.cstr())).expect("Failed to create db");
+            _db = $database;
+        }
+    };
+    return _db;
+};
