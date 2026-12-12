@@ -1,0 +1,40 @@
+.needs <std>
+
+import Table from "../../aflat_db/Table";
+import TableSchema, ColumnSchema from "../../aflat_db/Schemas";
+import IndexSchema from "../../aflat_db/Index";
+import uni_string from "uni_string";
+import {Text, Long, Bool} from "../../aflat_db/Schemas/Types" under db_type;
+import {get_db} from "../mod.af" under connection;
+
+export fn id_index() -> uni_string {
+    return new uni_string("packages_by_id");
+};
+
+export fn name_index() -> uni_string {
+    return new uni_string("packages_by_name");
+};
+
+export async fn task_table() -> Table! {
+    const let db = await connection.get_db();
+    match (await db.table(`tasks`)) {
+        Ok(&&table) => return table,
+        _ => {}
+    };
+
+    const let columns = [
+        new ColumnSchema(`id`, db_type.Text(), false),
+        new ColumnSchema(`name`, db_type.Text(), false),
+        new ColumnSchema(`description`, db_type.Text(), true),
+        new ColumnSchema(`complete`, db_type.Bool(), false),
+        new ColumnSchema(`created_at`, db_type.Long(), false)
+    ];
+
+    const let schema = new TableSchema(`tasks`, $columns, []);
+    const let __table = (await db.createTable($schema))!;
+    const let id_schema = new IndexSchema(id_index(), 0, true);
+    const let __id_index = (await db.createIndex(`tasks`, $id_schema))!;
+    const let name_schema = new IndexSchema(name_index(), 1, true);
+    const let __name_index = (await db.createIndex(`tasks`, $name_schema))!;
+    return await db.table(`packages`);
+};
