@@ -1,0 +1,31 @@
+# Installed AFlat dependencies and generated dependency manifests.
+/src/aflat_db/
+/src/dotenv/
+/src/flat_log/
+/src/json_endpoints/
+/*.aflat.cfg
+
+# Compiler output, dependency state, and runtime data.
+/.aflat/
+/.cache/
+/bin/
+/output/
+/todo
+/data/
+*.db
+*.db-*
+*.db.*
+
+# Local configuration. Allow safe examples if added later.
+.env
+.env.*
+!.env.example
+
+# Editor, Python, and operating-system artifacts.
+.nvimlog
+*.swp
+*.swo
+*~
+__pycache__/
+*.py[cod]
+.DS_Store
