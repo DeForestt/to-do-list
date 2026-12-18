@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Exercise the async server against an isolated database. Run after aflat build."""
+"""Test a standalone installed-layout executable and isolated database after aflat build."""
+import argparse
 import concurrent.futures
 import http.client
 import json
 import os
 from pathlib import Path
 import socket
+import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -33,8 +36,8 @@ def expect(method, path, status, body=None, raw=False):
     return content, content_type
 
 
-def start(env, log):
-    process = subprocess.Popen([str(ROOT / "aftodo")], cwd=ROOT, env=env, stdout=log, stderr=log)
+def start(env, log, binary, working_directory):
+    process = subprocess.Popen([str(binary)], cwd=working_directory, env=env, stdout=log, stderr=log)
     for _ in range(100):
         if process.poll() is not None:
             raise AssertionError(f"Server exited with {process.returncode}; see {log.name}")
@@ -54,19 +57,30 @@ def stop(process):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, default=ROOT / "aftodo", help="Executable to test")
+    args = parser.parse_args()
+    subprocess.run([sys.executable, str(ROOT / "tools/embed_assets.py"), "--check"], check=True)
     # Never send test traffic to an already-running application.
     with socket.socket() as probe:
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", 8080))
     with tempfile.TemporaryDirectory(prefix="todo-http-") as directory:
+        binary = Path(directory) / "bin" / "aftodo"
+        binary.parent.mkdir()
+        shutil.copy2(args.binary, binary)
+        working_directory = Path(directory) / "work"
+        working_directory.mkdir()
         env = dict(os.environ, AFLAT_TASK_TESTING="1", AFLAT_TASK_DB_PATH=str(Path(directory) / "todo.db"))
         with open(Path(directory) / "server.log", "w+") as log:
             try:
-                process = start(env, log)
+                process = start(env, log, binary, working_directory)
                 try:
                     for path, mime in [("/", "text/html"), ("/index.js", "application/javascript"), ("/styles.css", "text/css")]:
                         body, content_type = expect("GET", path, 200)
                         assert body and content_type.startswith(mime)
+                        filename = "index.html" if path == "/" else path.lstrip("/")
+                        assert body == (ROOT / "public" / filename).read_bytes(), filename
                     body, _ = expect("GET", "/api/todos", 200)
                     assert json.loads(body) == []
                     expect("POST", "/api/todos", 400, "{", raw=True)
@@ -93,7 +107,7 @@ def main():
                     assert sorted(results) == [204, 409, 409, 409], results
                 finally:
                     stop(process)
-                process = start(env, log)
+                process = start(env, log, binary, working_directory)
                 try:
                     body, _ = expect("GET", "/api/todos", 200)
                     records = {item["id"]: item for item in json.loads(body)}

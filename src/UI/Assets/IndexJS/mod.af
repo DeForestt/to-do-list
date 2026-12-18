@@ -1,13 +1,13 @@
 .needs <std>
 import uni_string from "uni_string";
-import Content from "Web/Content";
+import {index_js} from "../Embedded" under assets;
 
-class IndexJS signs Content {
-  fn init() {
-    my.loadFile("public/index.js");
+class IndexJS {
+  fn init() -> Self {
+    return my;
   };
 
   fn body() -> uni_string {
-    return my.content.copy();
+    return assets.index_js();
   };
 };

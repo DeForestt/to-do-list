@@ -1,13 +1,13 @@
 .needs <std>
 import uni_string from "uni_string";
-import Content from "Web/Content";
+import {styles_css} from "../Embedded" under assets;
 
-class Styles signs Content {
-  fn init() {
-    my.loadFile("public/styles.css");
+class Styles {
+  fn init() -> Self {
+    return my;
   };
 
   fn body() -> uni_string {
-    return my.content.copy();
+    return assets.styles_css();
   };
 };

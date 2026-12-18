@@ -27,6 +27,22 @@ The repository stores records in the `tasks` table; it does not import records
 from the former `items` table. IDs are unique; task names may repeat. Updates and
 deletes resolve records through `tasks_by_id`; listing uses the table scan iterator.
 
+## Embedded frontend assets
+
+HTML, JavaScript, and CSS are compiled into the executable. Installed `aftodo`
+runs without a checkout or a `public/` directory beside it.
+
+Edit the files in `public/`, then regenerate the embedded source before building:
+
+```sh
+python3 tools/embed_assets.py
+aflat build
+```
+
+Commit both the edited assets and `src/UI/Assets/Embedded.af`. The generated
+AFlat source is checked in so package installation needs no Python build step.
+`python3 tools/embed_assets.py --check` detects stale embedded assets.
+
 ## Structure
 
 ```text
@@ -39,7 +55,7 @@ src/
   Server/mod.af               # Async endpoints, logging and database lock
   Server/Task.af              # Typed requests/responses and HTTP handlers
   Server/ErrorResponse.af     # JSON errors
-  UI/                         # Static content wrappers
+  UI/                         # Embedded frontend assets and content wrappers
   test/                       # Request, repository, handler and asset tests
 public/                       # HTML, JavaScript and CSS
 ```
@@ -89,6 +105,8 @@ python3 test/http_e2e.py
 The suites explicitly enable `AFLAT_TASK_TESTING=1` with a temporary
 `AFLAT_TASK_DB_PATH`; normal app runs ignore that path override.
 The AFlat suite selects and removes its own temporary database. The HTTP suite
-requires a built `./aftodo` and an available port 8080; it starts its own server with
-a temporary database and checks assets, validation, CRUD, concurrent duplicate
-creation, and persistence after restarting the process.
+requires a built `./aftodo` and an available port 8080. It copies just the binary
+to a temporary install directory and starts it from a separate working directory
+without `public/`. It compares served assets with their sources, and checks
+validation, CRUD, concurrent duplicate creation, and restart persistence using
+a temporary database.
