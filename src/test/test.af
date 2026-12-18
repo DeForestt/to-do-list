@@ -1,15 +1,26 @@
 .needs <std>
 .needs <test>
+.needs <asm>
 
 import {summary} from "ATest" under test;
-import {register} from "./TodoItem" under todo_item_tests;
-import {register} from "./Database" under database_tests;
+import {register} from "./Task" under task_tests;
 import {register} from "./UI" under ui_tests;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+import uni_string from "uni_string";
+
+private fn getpid() -> int;
+
+private fn setenv(adr name, adr value, int overwrite) -> int;
 
 fn main() -> int {
-  todo_item_tests.register();
-  database_tests.register();
-  ui_tests.register();
-  test.summary();
-  return 0;
+    const let path = `/tmp/full-stack-todo-tests-{getpid()}.db`;
+    if setenv("AFLAT_TASK_TESTING", "1", 1) != 0 return 1;
+    if setenv("AFLAT_TASK_DB_PATH", path.cstr(), 1) != 0 return 1;
+    task_tests.register();
+    ui_tests.register();
+    connection.close_db();
+    const let __removed = files.removeFile(path.cstr());
+    test.summary();
+    return 0;
 };

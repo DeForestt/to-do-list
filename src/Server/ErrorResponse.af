@@ -1,0 +1,29 @@
+.needs <std>
+
+import HTTPResponse from "HTTP";
+import JsonSerializable from "JSON/Property";
+import json_field, TypedJsonProperty from "JSON/Property/Fields";
+
+class ErrorResponse signs JsonSerializable {
+    @json_field
+    adr error = "";
+
+    fn init() -> Self {
+        return my;
+    };
+
+    fn init(const adr message) -> Self {
+        my.error = message;
+        return my;
+    };
+
+    // The error renders itself as the HTTP response -- the body is
+    // its own serialization, never hand-built JSON.
+    fn toResponse(const adr status, const adr statusText) -> HTTPResponse {
+        const let jsonBody = my.serialize();
+        const let text = jsonBody.stringify();
+        let resp = new HTTPResponse(text.cstr(), status, statusText);
+        resp.addHeader("Content-Type", "application/json; charset=utf-8");
+        return resp;
+    };
+};

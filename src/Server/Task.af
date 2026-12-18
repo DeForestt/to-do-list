@@ -1,0 +1,136 @@
+.needs <std>
+.needs <asm>
+
+import HTTPResponse from "HTTP";
+import JSON from "JSON";
+import {List} from "JSON" under json;
+import JsonSerializable from "JSON/Property";
+import json_field, TypedJsonProperty from "JSON/Property/Fields";
+import vector from "Collections/Vector";
+import Box from "Memory";
+import {wrap} from "Memory" under box;
+import uni_string from "uni_string";
+import {len} from "strings" under strings;
+import Error from "Utils/Error";
+import Task from "../Models/Task";
+import {create_task, list_all, set_complete, delete_by_id} from "../Data/Repositories/Task" under task_repo;
+import ErrorResponse from "./ErrorResponse";
+
+class CreateTaskRequest signs JsonSerializable {
+    @json_field
+    adr id = "";
+    @json_field
+    adr name = "";
+    @json_field
+    adr description = "";
+    @json_field
+    bool complete = false;
+
+    fn init(const JSON obj) -> Self! {
+        const let __loaded = (my.loadFromJSON(obj))!;
+        if strings.len(my.id.get()) == 0 return new Error("Missing id in body");
+        if strings.len(my.name.get()) == 0 return new Error("Missing name in body");
+        return my;
+    };
+};
+
+class UpdateTaskRequest signs JsonSerializable {
+    @json_field
+    bool complete = false;
+
+    fn init(const JSON obj) -> Self! {
+        if obj.get("complete").isNone() return new Error("Missing complete in body");
+        const let __loaded = (my.loadFromJSON(obj))!;
+        return my;
+    };
+};
+
+class TaskResponse signs JsonSerializable {
+    @json_field
+    adr id = "";
+    @json_field
+    adr name = "";
+    @json_field
+    adr description = "";
+    @json_field
+    bool complete = false;
+    @json_field
+    adr created_at = "";
+
+    fn init() -> Self { return my; };
+};
+
+private fn serialize(immutable Task task) -> JSON {
+    const let body = new TaskResponse();
+    body.id = task.id.cstr();
+    body.name = task.name.cstr();
+    body.description = task.description.cstr();
+    body.complete = task.complete;
+    const let timestamp = `{task.created_at}`;
+    body.created_at = timestamp.cstr();
+    return body.serialize();
+};
+
+private fn empty_response() -> HTTPResponse {
+    return new HTTPResponse("", "204", "No Content");
+};
+
+export async fn list_tasks() -> HTTPResponse {
+    const let records = match (await task_repo.list_all()) {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to retrieve tasks").toResponse("500", "Internal Server Error")
+    };
+    const let items = new vector::<Box::<JSON>>();
+    for mutable usize i = 0; i < records.count(); i = i + 1 {
+        const let task = records.get(i).expect("Expected task");
+        const let value = serialize(task);
+        items.push_back(box.wrap($value));
+    };
+    const let body = json.List($items);
+    const let text = body.stringify();
+    const let response = new HTTPResponse(text.cstr(), "200", "OK");
+    response.addHeader("Content-Type", "application/json; charset=utf-8");
+    return response;
+};
+
+// Server serializes repository access across awaits, including duplicate checks.
+export async fn post_task(CreateTaskRequest request) -> HTTPResponse {
+    const let records = match (await task_repo.list_all()) {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to check task ID").toResponse("500", "Internal Server Error")
+    };
+    const let id = new uni_string(request.id.get());
+    for mutable usize i = 0; i < records.count(); i = i + 1 {
+        const let existing = records.get(i).expect("Expected task");
+        if existing.id == id return new ErrorResponse("Task ID already exists").toResponse("409", "Conflict");
+    };
+    long[2] now;
+    if sys_clock_gettime(0, now) < 0 return new ErrorResponse("Failed to get time").toResponse("500", "Internal Server Error");
+    const i64 created = now[0] * #1000 + now[1] / #1000000;
+    const let task = new Task($id, new uni_string(request.name.get()), new uni_string(request.description.get()), request.complete, created);
+    const let inserted = await task_repo.create_task(task);
+    if inserted.isErr() return new ErrorResponse("Failed to create task").toResponse("500", "Internal Server Error");
+    return empty_response();
+};
+
+export async fn update_task(immutable uni_string id, UpdateTaskRequest request) -> HTTPResponse {
+    if id.len() == 0 return new ErrorResponse("Task ID is required").toResponse("400", "Bad Request");
+    match (await task_repo.set_complete(id, request.complete)) {
+        Ok(updated) => {
+            if updated return empty_response();
+            return new ErrorResponse("Task not found").toResponse("404", "Not Found");
+        },
+        Err(_) => return new ErrorResponse("Failed to update task").toResponse("500", "Internal Server Error")
+    };
+};
+
+export async fn delete_task(immutable uni_string id) -> HTTPResponse {
+    if id.len() == 0 return new ErrorResponse("Task ID is required").toResponse("400", "Bad Request");
+    match (await task_repo.delete_by_id(id)) {
+        Ok(deleted) => {
+            if deleted return empty_response();
+            return new ErrorResponse("Task not found").toResponse("404", "Not Found");
+        },
+        Err(_) => return new ErrorResponse("Failed to delete task").toResponse("500", "Internal Server Error")
+    };
+};

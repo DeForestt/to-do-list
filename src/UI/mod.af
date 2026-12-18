@@ -1,12 +1,13 @@
 .needs <std>
+import uni_string from "uni_string";
 import Content from "Web/Content";
 
 class TodoPage signs Content {
   fn init() {
-    my.loadFile("/home/dthompson/repos/full-stack-todo-list/public/index.html");
+    my.loadFile("public/index.html");
   };
 
-  string body() {
+  fn body() -> uni_string {
     return my.content.copy();
   };
 };

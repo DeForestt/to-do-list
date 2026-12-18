@@ -1,0 +1,15 @@
+.needs <std>
+
+import uni_string from "uni_string";
+
+class Task {
+  uni_string id = $id;
+  uni_string name = $name;
+  uni_string description = $description;
+  bool complete = complete;
+  i64 created_at = created_at;
+
+  fn init( uni_string &&id, uni_string &&name, uni_string &&description, bool complete, i64 created_at )  -> Self {
+    return my;
+  };
+};

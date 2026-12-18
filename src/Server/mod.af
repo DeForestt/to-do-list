@@ -1,0 +1,75 @@
+.needs <std>
+.needs <server>
+
+import Server from "HTTP/Server" under server;
+import GET, DELETE from "HTTP/AsyncEndpoints";
+import Post, Put from "../json_endpoints/Async";
+import HTTPMessage, HTTPResponse from "HTTP";
+import uni_string from "uni_string";
+import unordered_map from "Collections/unordered_map";
+import AsyncLock from "concurrency";
+import {accept} from "Utils/result" under res;
+import {hooks, DYNAMIC} from "../flat_log/Middleware" under logger;
+import CreateTaskRequest, UpdateTaskRequest from "./Task";
+import {list_tasks, post_task, update_task, delete_task} from "./Task" under task_routes;
+import TodoPage from "../UI";
+import IndexJS from "../UI/Assets/IndexJS";
+import Styles from "../UI/Assets/Styles";
+
+class Server signs server.Server {
+    private AsyncLock database_lock = new AsyncLock();
+
+    fn logRequest() -> unordered_map::<adr, adr> : Middleware {
+        return logger.hooks();
+    };
+
+    async fn index() : GET("/", [logger.DYNAMIC()]) {
+        const let page = new TodoPage();
+        const let body = page.body();
+        const let response = new HTTPResponse(body.cstr(), "200", "OK");
+        response.addHeader("Content-Type", "text/html; charset=utf-8");
+        return res.accept($response);
+    };
+
+    async fn script() : GET("/index.js", [logger.DYNAMIC()]) {
+        const let asset = new IndexJS();
+        const let body = asset.body();
+        const let response = new HTTPResponse(body.cstr(), "200", "OK");
+        response.addHeader("Content-Type", "application/javascript; charset=utf-8");
+        return res.accept($response);
+    };
+
+    async fn styles() : GET("/styles.css", [logger.DYNAMIC()]) {
+        const let asset = new Styles();
+        const let body = asset.body();
+        const let response = new HTTPResponse(body.cstr(), "200", "OK");
+        response.addHeader("Content-Type", "text/css; charset=utf-8");
+        return res.accept($response);
+    };
+
+    async fn list_tasks() -> HTTPResponse! : GET("/api/todos", [logger.DYNAMIC()]) {
+        const let __guard = await my.database_lock.guard();
+        const let response = await task_routes.list_tasks();
+        return res.accept($response);
+    };
+
+    async fn create_task(HTTPMessage msg, uni_string path, CreateTaskRequest request) -> HTTPResponse! : Post::<CreateTaskRequest>("/api/todos", [logger.DYNAMIC()]) {
+        const let __guard = await my.database_lock.guard();
+        const let response = await task_routes.post_task(request);
+        return res.accept($response);
+    };
+
+    async fn update_task(HTTPMessage msg, uni_string id, UpdateTaskRequest request) -> HTTPResponse! : Put::<UpdateTaskRequest>("/api/todos/:*", [logger.DYNAMIC()]) {
+        const let __guard = await my.database_lock.guard();
+        const let response = await task_routes.update_task(id, request);
+        return res.accept($response);
+    };
+
+    async fn delete_task(HTTPMessage msg, uni_string id) -> HTTPResponse! : DELETE("/api/todos/:*", [logger.DYNAMIC()]) {
+        const let __guard = await my.database_lock.guard();
+        const let response = await task_routes.delete_task(id);
+        return res.accept($response);
+    };
+
+    fn init() -> Self { return my; };
+};

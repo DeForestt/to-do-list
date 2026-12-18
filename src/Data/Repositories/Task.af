@@ -1,0 +1,119 @@
+.needs <std>
+
+import Task from "../../Models/Task";
+import Row from "../../aflat_db/Row";
+import uni_string from "uni_string";
+import Table from "../../aflat_db/Table";
+import RecordId from "../../aflat_db/Record";
+import vector from "Collections/Vector";
+import option from "Utils/option";
+import {Some, None} from "Utils/option" under opt;
+import {str_comp} from "strings" under strings;
+import {table, id_index} from "../Schemas/Task" under schema;
+import {Text, Long, Bool} from "../../aflat_db/DBValue" under db_value;
+
+
+private fn from_row(Row row) -> Task! {
+    const let id = row.getByName(`id`)!.asText()!;
+    const let name = row.getByName("name")!.asText()!;
+    const let notes = row.getByName("description")!;
+    const let description = match notes {
+        Null => resolve new uni_string(""),
+        _ => resolve notes.asText()!
+    };
+    const let complete = row.getByName("complete")!.asBool()!;
+    const let created_at = row.getByName("created_at")!.asLong()!;
+
+    return new Task($id, $name, description.clone(), complete, created_at);
+};
+
+
+private async fn find(Table table, immutable uni_string index, immutable uni_string value) -> Task! {
+    const let key = db_value.Text(value.clone());
+    const let id = (await table.findByIndex(index, key))!;
+    const let row = (await table.getById(id))!;
+    return from_row(row);
+};
+
+
+export async fn find_by_id(immutable uni_string id) -> Task! {
+    const let table = (await schema.table())!;
+    const let index = schema.id_index();
+    return await find(table, index, id);
+};
+
+export async fn create_task(immutable Task task) -> bool! {
+    let row = new Row([
+      db_value.Text(task.id.clone()),
+      db_value.Text(task.name.clone()),
+      db_value.Text(task.description.clone()),
+      db_value.Bool(task.complete),
+      db_value.Long(task.created_at)
+    ]);
+
+    const let insert_table = (await schema.table())!;
+    const let __id = (await insert_table.insert(row))!;
+    return true;
+};
+
+export async fn list_all() -> vector::<Task>! {
+    const let table = (await schema.table())!;
+    const vector::<Task> tasks = new vector::<Task>();
+
+    foreach record in table.scan() {
+      tasks.push_back(from_row(record.row)!);
+    };
+
+    return $tasks;
+};
+
+// The current database API reports absence as an Error rather than an option.
+// Translate only its exact missing-key message; storage/index failures stay Err.
+private async fn lookup_record(Table table, immutable uni_string id) -> option::<RecordId>! {
+    const let index = schema.id_index();
+    const let key = db_value.Text(id.clone());
+    match (await table.findByIndex(index, key)) {
+        Ok(&&record) => return opt.Some($record),
+        Err(&&failure) => {
+            const let message = failure.render();
+
+            if strings.str_comp(message.cstr(), "Key not found in index") == 1 |
+               strings.str_comp(message.cstr(), "Error: Key not found in index") == 1 {
+                return opt.None::<RecordId>();
+            };
+            return $failure;
+        }
+    };
+};
+
+export async fn set_complete(immutable uni_string id, bool complete) -> bool! {
+    const let lookup_table = (await schema.table())!;
+    const let target = match (await lookup_record(lookup_table, id))! {
+        Some(&&record) => resolve $record,
+        None => return false
+    };
+    // Index lookup leaves the table's internal index iterator partway through.
+    // Use a fresh handle so mutation visits every index.
+    const let table = (await schema.table())!;
+    const let stored = (await table.getById(target))!;
+    const let task = from_row(stored)!;
+    const let row = new Row([
+        db_value.Text(task.id.clone()),
+        db_value.Text(task.name.clone()),
+        db_value.Text(task.description.clone()),
+        db_value.Bool(complete),
+        db_value.Long(task.created_at)
+    ]);
+    return await table.update(target, row);
+};
+
+export async fn delete_by_id(immutable uni_string id) -> bool! {
+    const let lookup_table = (await schema.table())!;
+    const let target = match (await lookup_record(lookup_table, id))! {
+        Some(&&record) => resolve $record,
+        None => return false
+    };
+    // Keep mutation independent of the lookup handle's index iterator.
+    const let table = (await schema.table())!;
+    return await table.remove(target);
+};

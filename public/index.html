@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aflat Todo List</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <section class="workspace" aria-label="Todo list">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Aflat Todo</p>
+            <h1>Today</h1>
+          </div>
+          <div class="counter" id="counter">0 open</div>
+        </header>
+
+        <form class="composer" id="todo-form">
+          <label>
+            <span>Task</span>
+            <input id="todo-name" name="name" autocomplete="off" required maxlength="80">
+          </label>
+          <label>
+            <span>Notes</span>
+            <input id="todo-description" name="description" autocomplete="off" maxlength="160">
+          </label>
+          <button type="submit">Add</button>
+        </form>
+
+        <div class="toolbar">
+          <button class="chip active" type="button" data-filter="all">All</button>
+          <button class="chip" type="button" data-filter="open">Open</button>
+          <button class="chip" type="button" data-filter="done">Done</button>
+        </div>
+
+        <ol class="todos" id="todos"></ol>
+        <p class="empty" id="empty">No tasks yet.</p>
+      </section>
+    </main>
+    <script src="/index.js"></script>
+  </body>
+</html>

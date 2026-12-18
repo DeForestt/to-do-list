@@ -1,0 +1,121 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertTrue, assertFalse, assertEqual} from "ATest" under test;
+import CreateTaskRequest, UpdateTaskRequest from "../Server/Task";
+import {post_task, list_tasks, update_task, delete_task} from "../Server/Task" under routes;
+import {list_all, find_by_id} from "../Data/Repositories/Task" under tasks;
+import {close_db, database_path} from "../Data" under connection;
+import {set_complete, delete_by_id} from "../Data/Repositories/Task" under task_writes;
+import {createDatabase} from "../aflat_db" under adb;
+import TableSchema from "../aflat_db/Schemas";
+import {envVar} from "System" under sys;
+import {removeFile} from "files" under files;
+import {parse} from "JSON/Parse" under json;
+import uni_string from "uni_string";
+
+private fn setenv(adr name, adr value, int overwrite) -> int;
+
+export fn register() -> void {
+    test.describe("Database location", fn () {
+        test.it("uses the home path for normal runs and isolates test databases", fn () {
+            const let home = new uni_string(sys.envVar("HOME"));
+            const let expected = `{home}/.todo_list_tasks/tasks.db`;
+            test.assertEqual(setenv("AFLAT_TASK_TESTING", "0", 1), 0);
+            const let normal_path = connection.database_path();
+            test.assertTrue(normal_path == expected);
+            test.assertEqual(setenv("AFLAT_TASK_TESTING", "1", 1), 0);
+            const let temporary = new uni_string(sys.envVar("AFLAT_TASK_DB_PATH"));
+            const let test_path = connection.database_path();
+            test.assertTrue(test_path == temporary);
+        });
+    });
+
+    test.describe("Task requests", fn () {
+        test.it("validates required fields and JSON types", fn () {
+            const let missing = json.parse("{}").expect("JSON");
+            test.assertTrue(new CreateTaskRequest(missing).isErr());
+            const let invalid = json.parse("{\"id\":\"one\",\"name\":42}").expect("JSON");
+            test.assertTrue(new CreateTaskRequest(invalid).isErr());
+            const let bad_complete = json.parse("{\"id\":\"one\",\"name\":\"Task\",\"complete\":\"false\"}").expect("JSON");
+            test.assertTrue(new CreateTaskRequest(bad_complete).isErr());
+            test.assertTrue(new UpdateTaskRequest(missing).isErr());
+            const let wrong_update = json.parse("{\"complete\":1}").expect("JSON");
+            test.assertTrue(new UpdateTaskRequest(wrong_update).isErr());
+        });
+    });
+
+    test.describe("Task repository and HTTP handlers", fn () {
+        test.it("creates, lists, updates, persists and deletes tasks", fn () {
+            const let empty = run routes.list_tasks();
+            test.assertTrue(empty.getStatusCode() == "200");
+            const let empty_body = empty.getBody();
+            const let empty_json = json.parse(empty_body).expect("JSON");
+            test.assertEqual(empty_json.asList().expect("List").count(), 0);
+
+            const let first_json = json.parse("{\"id\":\"task-1\",\"name\":\"Same name\"}").expect("JSON");
+            const let first = new CreateTaskRequest(first_json).expect("Request");
+            test.assertTrue((run routes.post_task(first)).getStatusCode() == "204");
+            test.assertTrue((run routes.post_task(first)).getStatusCode() == "409");
+            const let second_json = json.parse("{\"id\":\"task-2\",\"name\":\"Same name\",\"description\":\"Notes\",\"complete\":true}").expect("JSON");
+            const let second = new CreateTaskRequest(second_json).expect("Request");
+            test.assertTrue((run routes.post_task(second)).getStatusCode() == "204");
+
+            const let records = (run tasks.list_all()).expect("Tasks");
+            test.assertEqual(records.count(), 2);
+            const let stored = (run tasks.find_by_id("task-1")).expect("Stored task");
+            test.assertTrue(stored.description == ``);
+            test.assertFalse(stored.complete);
+            test.assertTrue(stored.created_at > #0);
+
+            const let update_json = json.parse("{\"complete\":true}").expect("JSON");
+            const let update = new UpdateTaskRequest(update_json).expect("Request");
+            test.assertTrue((run routes.update_task("task-1", update)).getStatusCode() == "204");
+            test.assertTrue((run routes.update_task("missing", update)).getStatusCode() == "404");
+            connection.close_db();
+            const let updated = (run tasks.find_by_id("task-1")).expect("Persisted task");
+            test.assertTrue(updated.complete);
+            test.assertTrue(updated.created_at == stored.created_at);
+            test.assertTrue(updated.name == stored.name);
+
+            const let response = run routes.list_tasks();
+            test.assertTrue(response.getHeader("Content-Type").isSome());
+            const let response_body = response.getBody();
+            const let response_json = json.parse(response_body).expect("Response JSON");
+            test.assertEqual(response_json.asList().expect("List").count(), 2);
+            test.assertTrue((run routes.delete_task("task-1")).getStatusCode() == "204");
+            const let missing = run routes.delete_task("task-1");
+            test.assertTrue(missing.getStatusCode() == "404");
+            const let missing_body = missing.getBody();
+            const let error_json = json.parse(missing_body).expect("Error JSON");
+            test.assertTrue(error_json.get("error").isSome());
+            test.assertTrue((run routes.post_task(first)).getStatusCode() == "204");
+            test.assertTrue((run routes.delete_task("task-1")).getStatusCode() == "204");
+            test.assertTrue((run routes.delete_task("task-2")).getStatusCode() == "204");
+            test.assertEqual((run tasks.list_all()).expect("Tasks").count(), 0);
+        });
+
+        test.it("keeps missing-index failures distinct from missing tasks", fn () {
+            connection.close_db();
+            const let original = new uni_string(sys.envVar("AFLAT_TASK_DB_PATH"));
+            const let path = `{original}.missing-index`;
+            test.assertEqual(setenv("AFLAT_TASK_DB_PATH", path.cstr(), 1), 0);
+            const let database = (run adb.createDatabase(path.cstr())).expect("Fixture database");
+            const let schema = new TableSchema(`tasks`, [], []);
+            const let __table = (run database.createTable($schema)).expect("Fixture table");
+            database.close();
+
+            test.assertTrue((run task_writes.set_complete("missing", true)).isErr());
+            test.assertTrue((run task_writes.delete_by_id("missing")).isErr());
+            const let update_json = json.parse("{\"complete\":true}").expect("JSON");
+            const let update = new UpdateTaskRequest(update_json).expect("Request");
+            test.assertTrue((run routes.update_task("missing", update)).getStatusCode() == "500");
+            test.assertTrue((run routes.delete_task("missing")).getStatusCode() == "500");
+
+            connection.close_db();
+            test.assertEqual(setenv("AFLAT_TASK_DB_PATH", original.cstr(), 1), 0);
+            test.assertTrue(files.removeFile(path.cstr()).isOk());
+        });
+    });
+    return;
+};

@@ -9,6 +9,19 @@ import {createDirectory} from "files" under fs;
 import string from "String";
 import uni_string from "uni_string";
 
+private fn default_database_path() -> uni_string {
+    const let home = env.getEnvVar("HOME").expect("HOME must be set to locate the task database");
+    return `{home}/.todo_list_tasks/tasks.db`;
+};
+
+export fn database_path() -> uni_string {
+    const let testing = env.getEnvVar("AFLAT_TASK_TESTING").or("");
+    if testing == "1" {
+        return env.getEnvVar("AFLAT_TASK_DB_PATH").expect("Tests must supply a temporary database path");
+    };
+    return default_database_path();
+};
+
 private fn parent_directory(immutable uni_string path) -> uni_string {
     mutable i32 last_slash = -1;
     for i32 i = 0; i < path.len(); i++ {
@@ -34,7 +47,7 @@ export async fn get_db() -> loan Database {
     if _db != NULL
     return _db;
 
-    const let db_path = env.getEnvVar("AFLAT_DB_PATH").or("~/.aflat/todo");
+    const let db_path = database_path();
     const let path = new uni_string(db_path.cstr());
     const let directory = parent_directory(path);
 

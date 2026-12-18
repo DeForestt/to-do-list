@@ -1,12 +1,13 @@
 .needs <std>
+import uni_string from "uni_string";
 import Content from "Web/Content";
 
 class Styles signs Content {
   fn init() {
-    my.loadFile("/home/dthompson/repos/full-stack-todo-list/public/styles.css");
+    my.loadFile("public/styles.css");
   };
 
-  string body() {
+  fn body() -> uni_string {
     return my.content.copy();
   };
 };
