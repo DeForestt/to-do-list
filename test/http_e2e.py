@@ -34,7 +34,7 @@ def expect(method, path, status, body=None, raw=False):
 
 
 def start(env, log):
-    process = subprocess.Popen([str(ROOT / "todo")], cwd=ROOT, env=env, stdout=log, stderr=log)
+    process = subprocess.Popen([str(ROOT / "aftodo")], cwd=ROOT, env=env, stdout=log, stderr=log)
     for _ in range(100):
         if process.poll() is not None:
             raise AssertionError(f"Server exited with {process.returncode}; see {log.name}")

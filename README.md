@@ -1,4 +1,4 @@
-# AFlat Task List
+# aftodo
 
 A full-stack task application using the async server structure from
 [`aflat-registry`](https://github.com/DeForestt/aflat-registry): typed JSON
@@ -12,7 +12,7 @@ from the project root:
 
 ```sh
 aflat build
-./todo
+./aftodo
 ```
 
 Open http://localhost:8080. `aflat run` also builds and starts the application.
@@ -89,6 +89,6 @@ python3 test/http_e2e.py
 The suites explicitly enable `AFLAT_TASK_TESTING=1` with a temporary
 `AFLAT_TASK_DB_PATH`; normal app runs ignore that path override.
 The AFlat suite selects and removes its own temporary database. The HTTP suite
-requires a built `./todo` and an available port 8080; it starts its own server with
+requires a built `./aftodo` and an available port 8080; it starts its own server with
 a temporary database and checks assets, validation, CRUD, concurrent duplicate
 creation, and persistence after restarting the process.
